@@ -16,10 +16,20 @@ parameters:
     type: boolean
     default: true
 
+variables:
+  # replace is case-sensitive, and ':' cannot occur in a Git ref.
+  apiScanAllowedPushRef: >-
+    ${{ or(
+    eq(replace(variables['Build.SourceBranch'], 'refs/heads/main', ':'), ':'),
+    eq(replace(variables['Build.SourceBranch'], 'refs/tags/release', ':'), ':'),
+    startsWith(replace(variables['Build.SourceBranch'], 'refs/heads/release/', ':'), ':')) }}
+
 extends:
   template: azure-pipelines/extension/stable.yml@templates
   parameters:
     publishExtension: ${{ parameters.publishExtension }}
+    ${{ if or(eq(variables['Build.Reason'], 'PullRequest'), and(in(variables['Build.Reason'], 'IndividualCI', 'BatchedCI'), ne(variables.apiScanAllowedPushRef, 'True'))) }}:
+      skipAPIScan: true
     vscePackageArgs: --no-dependencies
     ghCreateTag: false
     cgIgnoreDirectories: 'testCases,.vscode-test'
